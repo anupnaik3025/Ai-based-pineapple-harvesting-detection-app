@@ -1,0 +1,16 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+ml/data/
+ml/models/*.pt
+ml/models/models--*/
+ml/models/.cache/
+ml/models/.locks/
+ml/models/CACHEDIR.TAG
+*.db
+*.sqlite3
+.env
+runs/
+weights/

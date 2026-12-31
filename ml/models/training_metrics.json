@@ -1,0 +1,15 @@
+{
+  "gate_cv_accuracy": 0.9773,
+  "gate_cv_f1": 0.9814,
+  "ripeness_cv_agreement": 0.7741,
+  "stage_distribution": {
+    "UNRIPE": 42,
+    "ALMOST_READY": 87,
+    "READY_TO_HARVEST": 111,
+    "OVERRIPE": 30
+  },
+  "yolo_gate_pos_boxes_40": 17,
+  "yolo_gate_neg_fp_40": 0,
+  "train_positives": 270,
+  "train_negatives": 170
+}
