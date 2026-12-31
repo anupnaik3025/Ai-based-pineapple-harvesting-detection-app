@@ -1,7 +1,5 @@
 /**
- * AnanasAI Frontend Application
- * Handles photo upload, live camera stream + auto-scan, bounding-box HUD rendering,
- * multi-pineapple inspection, sample gallery, scan history, and verification feedback.
+ * Pineapple Harvest Checker — Simple, everyday UI controller.
  */
 (() => {
   const STAGE_COLORS = {
@@ -12,38 +10,51 @@
     none: "#94a3b8"
   };
 
-  const STAGE_LABELS = {
-    UNRIPE: "Not Ready (Unripe)",
-    ALMOST_READY: "Almost Ready",
-    READY_TO_HARVEST: "Ready to Harvest",
-    OVERRIPE: "Overripe"
+  const PLAIN_ACTION_PILLS = {
+    READY: "PICK TODAY",
+    WAIT_3_TO_7_DAYS: "WAIT 3-7 DAYS",
+    DO_NOT_HARVEST: "WAIT 10-21 DAYS",
+    HARVEST_IMMEDIATELY_PROCESS: "PICK NOW FOR JUICE",
+    NO_FRUIT: "NOT A PINEAPPLE"
+  };
+
+  const SCALE_PERCENT = {
+    UNRIPE: "12.5%",
+    ALMOST_READY: "37.5%",
+    READY_TO_HARVEST: "62.5%",
+    OVERRIPE: "87.5%"
+  };
+
+  const SAMPLE_SHORT_NAMES = {
+    "ready_golden_pineapple.jpg": "Ripe Pineapple",
+    "unripe_green_pineapple.jpg": "Unripe Pineapple",
+    "almost_ready_pineapple.jpg": "Almost Ready",
+    "overripe_pineapple.jpg": "Overripe",
+    "non_pineapple_banana.jpg": "Banana (Test Guard)"
   };
 
   const state = {
     mode: "upload",
     stream: null,
-    autoScanEnabled: false,
     autoScanTimer: null,
     isAnalyzing: false,
     lastResult: null,
     selectedDetectionIdx: 0
   };
 
-  // DOM References
   const el = {
     engineStatus: document.getElementById("engineStatus"),
     engineStatusText: document.getElementById("engineStatusText"),
-    navTabs: document.querySelectorAll(".nav-tab"),
-    views: document.querySelectorAll(".view"),
+    btnToggleHistory: document.getElementById("btnToggleHistory"),
+    btnCloseHistory: document.getElementById("btnCloseHistory"),
+    historyDrawer: document.getElementById("historyDrawer"),
     btnModeUpload: document.getElementById("btnModeUpload"),
     btnModeCamera: document.getElementById("btnModeCamera"),
-    inputHintPill: document.getElementById("inputHintPill"),
     uploadControls: document.getElementById("uploadControls"),
     cameraControls: document.getElementById("cameraControls"),
     dropzone: document.getElementById("dropzone"),
     fileInput: document.getElementById("fileInput"),
     cameraSelect: document.getElementById("cameraSelect"),
-    btnStartCamera: document.getElementById("btnStartCamera"),
     btnStopCamera: document.getElementById("btnStopCamera"),
     btnCaptureSave: document.getElementById("btnCaptureSave"),
     chkAutoScan: document.getElementById("chkAutoScan"),
@@ -57,53 +68,30 @@
     samplesList: document.getElementById("samplesList"),
     verdictCard: document.getElementById("verdictCard"),
     latencyBadge: document.getElementById("latencyBadge"),
+    decisionPill: document.getElementById("decisionPill"),
+    statConf: document.getElementById("statConf"),
     verdictTitle: document.getElementById("verdictTitle"),
     verdictSummary: document.getElementById("verdictSummary"),
-    statCount: document.getElementById("statCount"),
-    statReady: document.getElementById("statReady"),
-    statConf: document.getElementById("statConf"),
     detectionTabsWrap: document.getElementById("detectionTabsWrap"),
     detectionTabs: document.getElementById("detectionTabs"),
+    statCount: document.getElementById("statCount"),
     fruitDetails: document.getElementById("fruitDetails"),
-    decisionPill: document.getElementById("decisionPill"),
-    probBars: document.getElementById("probBars"),
-    metricYellowing: document.getElementById("metricYellowing"),
-    metricGreen: document.getElementById("metricGreen"),
-    metricAmber: document.getElementById("metricAmber"),
-    metricCrown: document.getElementById("metricCrown"),
-    metricMaturityIdx: document.getElementById("metricMaturityIdx"),
-    barTopGold: document.getElementById("barTopGold"),
-    barMidGold: document.getElementById("barMidGold"),
-    barBaseGold: document.getElementById("barBaseGold"),
-    valTopGold: document.getElementById("valTopGold"),
-    valMidGold: document.getElementById("valMidGold"),
-    valBaseGold: document.getElementById("valBaseGold"),
+    meterLabel: document.getElementById("meterLabel"),
+    scaleMarker: document.getElementById("scaleMarker"),
     textHarvestWindow: document.getElementById("textHarvestWindow"),
     textExplanation: document.getElementById("textExplanation"),
     textStorage: document.getElementById("textStorage"),
+    metricYellowing: document.getElementById("metricYellowing"),
+    metricGreen: document.getElementById("metricGreen"),
+    metricCrown: document.getElementById("metricCrown"),
+    statReady: document.getElementById("statReady"),
     scanActions: document.getElementById("scanActions"),
     btnDownloadPdf: document.getElementById("btnDownloadPdf"),
     feedbackToast: document.getElementById("feedbackToast"),
-    btnRefreshHistory: document.getElementById("btnRefreshHistory"),
     historyTableBody: document.getElementById("historyTableBody"),
     kpiTotalScans: document.getElementById("kpiTotalScans"),
-    kpiPineapples: document.getElementById("kpiPineapples"),
-    kpiReady: document.getElementById("kpiReady"),
-    kpiRejections: document.getElementById("kpiRejections"),
-    kpiLatency: document.getElementById("kpiLatency")
+    kpiReady: document.getElementById("kpiReady")
   };
-
-  function setActiveView(viewName) {
-    el.navTabs.forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.view === viewName);
-    });
-    el.views.forEach((section) => {
-      section.classList.toggle("active", section.id === `view-${viewName}`);
-    });
-    if (viewName === "history") {
-      loadHistoryAndAnalytics();
-    }
-  }
 
   function setInputMode(mode) {
     state.mode = mode;
@@ -111,14 +99,11 @@
     el.btnModeCamera.classList.toggle("active", mode === "camera");
     el.uploadControls.classList.toggle("hidden", mode !== "upload");
     el.cameraControls.classList.toggle("hidden", mode !== "camera");
-    el.inputHintPill.textContent = mode === "camera"
-      ? "Real-time Camera Stream"
-      : "Photo + AI Bounding Box";
 
     if (mode === "upload") {
       stopCamera();
     } else {
-      refreshCameraList();
+      startCamera();
     }
   }
 
@@ -141,18 +126,11 @@
       srcW = el.previewImage.naturalWidth;
       srcH = el.previewImage.naturalHeight;
     }
-    if (!srcW || !srcH) {
-      return { x: 0, y: 0, width: boxW, height: boxH };
-    }
+    if (!srcW || !srcH) return { x: 0, y: 0, width: boxW, height: boxH };
     const scale = Math.min(boxW / srcW, boxH / srcH);
     const width = srcW * scale;
     const height = srcH * scale;
-    return {
-      x: (boxW - width) / 2,
-      y: (boxH - height) / 2,
-      width,
-      height
-    };
+    return { x: (boxW - width) / 2, y: (boxH - height) / 2, width, height };
   }
 
   function drawBoundingBoxes(result) {
@@ -162,9 +140,7 @@
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    if (!result || !result.detections || result.detections.length === 0) {
-      return;
-    }
+    if (!result || !result.detections || !result.detections.length) return;
 
     const rect = getMediaContentRect();
     result.detections.forEach((det, idx) => {
@@ -178,37 +154,17 @@
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = isSelected ? 3.5 : 2;
-      if (!isSelected) ctx.globalAlpha = 0.72;
+      if (!isSelected) ctx.globalAlpha = 0.7;
       ctx.strokeRect(bx, by, bw, bh);
 
-      // Corner accents
-      const corner = Math.min(18, bw * 0.2, bh * 0.2);
-      ctx.lineWidth = isSelected ? 5 : 3;
-      ctx.beginPath();
-      ctx.moveTo(bx, by + corner);
-      ctx.lineTo(bx, by);
-      ctx.lineTo(bx + corner, by);
-      ctx.moveTo(bx + bw - corner, by);
-      ctx.lineTo(bx + bw, by);
-      ctx.lineTo(bx + bw, by + corner);
-      ctx.moveTo(bx, by + bh - corner);
-      ctx.lineTo(bx, by + bh);
-      ctx.lineTo(bx + corner, by + bh);
-      ctx.moveTo(bx + bw - corner, by + bh);
-      ctx.lineTo(bx + bw, by + bh);
-      ctx.lineTo(bx + bw, by + bh - corner);
-      ctx.stroke();
-
-      // Label tag
-      const label = `#${det.detection_id} ${det.stage_label} (${Math.round(det.ripeness_confidence * 100)}%)`;
+      const label = `${det.stage_label} (${Math.round(det.ripeness_confidence * 100)}%)`;
       ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
-      const textW = ctx.measureText(label).width;
-      const tagW = textW + 14;
+      const tagW = ctx.measureText(label).width + 14;
       const tagH = 22;
       const tagX = Math.max(4, Math.min(bx, canvas.width - tagW - 4));
       const tagY = by > 28 ? by - tagH - 4 : by + 6;
 
-      ctx.fillStyle = "rgba(4, 13, 10, 0.86)";
+      ctx.fillStyle = "rgba(4, 13, 10, 0.88)";
       ctx.fillRect(tagX, tagY, tagW, tagH);
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
@@ -229,50 +185,21 @@
     const det = res.detections[idx];
     el.fruitDetails.classList.remove("hidden");
 
-    // Update active tab
     el.detectionTabs.querySelectorAll(".det-tab").forEach((btn, i) => {
       btn.classList.toggle("active", i === idx);
     });
 
-    el.decisionPill.textContent = det.harvest_decision.replace(/_/g, " ");
-
-    // 4-stage probability bars
-    const order = [
-      { key: "UNRIPE", cls: "unripe" },
-      { key: "ALMOST_READY", cls: "almost" },
-      { key: "READY_TO_HARVEST", cls: "ready" },
-      { key: "OVERRIPE", cls: "overripe" }
-    ];
-    el.probBars.innerHTML = order
-      .map(({ key, cls }) => {
-        const pct = Math.round((det.stage_probabilities[key] || 0) * 100);
-        return `
-          <div class="prob-row">
-            <span>${STAGE_LABELS[key]}</span>
-            <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
-            <strong>${pct}%</strong>
-          </div>
-        `;
-      })
-      .join("");
-
-    const bot = det.botanical;
-    el.metricYellowing.textContent = `${bot.yellowing_pct.toFixed(1)}%`;
-    el.metricGreen.textContent = `${bot.green_shell_pct.toFixed(1)}%`;
-    el.metricAmber.textContent = `${bot.amber_brown_pct.toFixed(1)}%`;
-    el.metricCrown.textContent = `${bot.crown_freshness_pct.toFixed(0)}%`;
-    el.metricMaturityIdx.textContent = `Maturity Index: ${bot.maturity_index.toFixed(0)} / 100`;
-
-    el.barTopGold.style.width = `${Math.min(100, bot.top_golden_pct)}%`;
-    el.barMidGold.style.width = `${Math.min(100, bot.mid_golden_pct)}%`;
-    el.barBaseGold.style.width = `${Math.min(100, bot.base_golden_pct)}%`;
-    el.valTopGold.textContent = `${bot.top_golden_pct.toFixed(0)}%`;
-    el.valMidGold.textContent = `${bot.mid_golden_pct.toFixed(0)}%`;
-    el.valBaseGold.textContent = `${bot.base_golden_pct.toFixed(0)}%`;
-
+    el.meterLabel.textContent = det.stage_label;
+    el.scaleMarker.style.left = SCALE_PERCENT[det.stage_code] || "50%";
     el.textHarvestWindow.textContent = det.harvest_window;
     el.textExplanation.textContent = det.explanation;
     el.textStorage.textContent = det.storage_guidance;
+
+    const bot = det.botanical;
+    el.metricYellowing.textContent = `${bot.yellowing_pct.toFixed(0)}%`;
+    el.metricGreen.textContent = `${bot.green_shell_pct.toFixed(0)}%`;
+    el.metricCrown.textContent = `${bot.crown_freshness_pct.toFixed(0)}%`;
+    el.statReady.textContent = String(res.ready_count);
 
     if (res.scan_id) {
       el.scanActions.classList.remove("hidden");
@@ -290,12 +217,13 @@
     state.selectedDetectionIdx = 0;
 
     el.verdictCard.dataset.tone = result.overall_badge_tone || "none";
-    el.latencyBadge.textContent = `${Math.round(result.inference_ms)} ms`;
+    el.latencyBadge.textContent = `Checked in ${Math.round(result.inference_ms)} ms`;
+    el.decisionPill.textContent =
+      PLAIN_ACTION_PILLS[result.overall_harvest_decision] || "RESULT";
+    el.statConf.textContent = `${Math.round(result.overall_confidence * 100)}% sure`;
     el.verdictTitle.textContent = result.overall_stage_label;
     el.verdictSummary.textContent = result.summary;
     el.statCount.textContent = String(result.pineapple_count);
-    el.statReady.textContent = String(result.ready_count);
-    el.statConf.textContent = `${Math.round(result.overall_confidence * 100)}%`;
 
     if (result.detections && result.detections.length > 1) {
       el.detectionTabsWrap.classList.remove("hidden");
@@ -303,7 +231,7 @@
         .map(
           (d, i) =>
             `<button class="det-tab ${i === 0 ? "active" : ""}" data-idx="${i}">
-              Fruit #${d.detection_id} &bull; ${d.stage_label}
+              Pineapple #${d.detection_id} (${d.stage_label})
             </button>`
         )
         .join("");
@@ -319,10 +247,11 @@
       renderSelectedDetection(0);
     } else {
       el.fruitDetails.classList.add("hidden");
-      if (result.scan_id) {
-        el.scanActions.classList.remove("hidden");
-      }
       drawBoundingBoxes(result);
+    }
+
+    if (!el.historyDrawer.classList.contains("hidden")) {
+      loadHistoryAndAnalytics();
     }
   }
 
@@ -343,8 +272,8 @@
       renderResult(result);
     } catch (err) {
       el.verdictCard.dataset.tone = "none";
-      el.verdictTitle.textContent = "Inspection Error";
-      el.verdictSummary.textContent = err.message || "Analysis failed.";
+      el.verdictTitle.textContent = "Could not check photo";
+      el.verdictSummary.textContent = err.message || "Please try another image.";
     } finally {
       state.isAnalyzing = false;
       el.scanSpinner.classList.add("hidden");
@@ -360,34 +289,33 @@
     await runWithSpinner(true, () => Api.analyzeFile(file, true));
   }
 
-  // Camera Handling
   async function refreshCameraList() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cams = devices.filter((d) => d.kind === "videoinput");
-      el.cameraSelect.innerHTML = cams.length
-        ? cams
-            .map(
-              (c, idx) =>
-                `<option value="${c.deviceId}">${c.label || `Camera ${idx + 1}`}</option>`
-            )
-            .join("")
-        : `<option value="">Default Camera</option>`;
+      if (cams.length > 1) {
+        el.cameraSelect.classList.remove("hidden");
+        el.cameraSelect.innerHTML = cams
+          .map((c, i) => `<option value="${c.deviceId}">${c.label || `Camera ${i + 1}`}</option>`)
+          .join("");
+      } else {
+        el.cameraSelect.classList.add("hidden");
+      }
     } catch {
-      el.cameraSelect.innerHTML = `<option value="">Default Camera</option>`;
+      el.cameraSelect.classList.add("hidden");
     }
   }
 
   async function startCamera() {
     el.cameraError.classList.add("hidden");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      el.cameraError.textContent = "Camera access requires a modern browser on localhost or HTTPS. Use Photo Upload instead.";
+      el.cameraError.textContent = "Camera is not supported in this browser. Please upload a photo instead.";
       el.cameraError.classList.remove("hidden");
       return;
     }
 
-    stopCamera();
+    stopStreamOnly();
     const deviceId = el.cameraSelect.value;
     const constraints = {
       audio: false,
@@ -403,23 +331,17 @@
       el.emptyStage.classList.add("hidden");
       el.previewImage.classList.add("hidden");
       el.cameraVideo.classList.remove("hidden");
-      el.btnStartCamera.classList.add("hidden");
-      el.btnStopCamera.classList.remove("hidden");
-      el.btnCaptureSave.classList.remove("hidden");
       clearOverlay();
       await refreshCameraList();
 
-      if (el.chkAutoScan.checked) {
-        scheduleNextAutoScan(300);
-      }
+      if (el.chkAutoScan.checked) scheduleNextAutoScan(350);
     } catch (err) {
-      el.cameraError.textContent = `Could not access camera (${err.message || err.name}). Please grant permission or upload a photo.`;
+      el.cameraError.textContent = `Camera permission needed (${err.message || err.name}). You can still upload a photo anytime.`;
       el.cameraError.classList.remove("hidden");
     }
   }
 
-  function stopCamera() {
-    state.autoScanEnabled = false;
+  function stopStreamOnly() {
     if (state.autoScanTimer) {
       clearTimeout(state.autoScanTimer);
       state.autoScanTimer = null;
@@ -430,9 +352,10 @@
     }
     el.cameraVideo.srcObject = null;
     el.cameraVideo.classList.add("hidden");
-    el.btnStartCamera.classList.remove("hidden");
-    el.btnStopCamera.classList.add("hidden");
-    el.btnCaptureSave.classList.add("hidden");
+  }
+
+  function stopCamera() {
+    stopStreamOnly();
     if (el.previewImage.classList.contains("hidden")) {
       el.emptyStage.classList.remove("hidden");
     }
@@ -443,12 +366,10 @@
     const video = el.cameraVideo;
     if (!video.videoWidth || !video.videoHeight) return null;
     const offscreen = document.createElement("canvas");
-    const maxDim = 960;
-    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
     offscreen.width = Math.round(video.videoWidth * scale);
     offscreen.height = Math.round(video.videoHeight * scale);
-    const ctx = offscreen.getContext("2d");
-    ctx.drawImage(video, 0, 0, offscreen.width, offscreen.height);
+    offscreen.getContext("2d").drawImage(video, 0, 0, offscreen.width, offscreen.height);
     return offscreen.toDataURL("image/jpeg", 0.88);
   }
 
@@ -468,23 +389,20 @@
     }, delayMs);
   }
 
-  // Samples & History
   async function loadSamples() {
     try {
       const data = await Api.listSamples();
-      const samples = data.samples || [];
+      const samples = (data.samples || []).filter((s) => s.filename !== "non_pineapple_leaf.jpg");
       el.samplesList.innerHTML = samples
         .map(
-          (s) => `
-          <button class="sample-card" data-sample="${s.filename}" title="${s.title}">
-            <img src="${s.url}" alt="${s.title}" loading="lazy" />
-            <span>${s.title}</span>
-          </button>
-        `
+          (s) =>
+            `<button class="sample-pill" data-sample="${s.filename}">
+              ${SAMPLE_SHORT_NAMES[s.filename] || s.title}
+            </button>`
         )
         .join("");
 
-      el.samplesList.querySelectorAll(".sample-card").forEach((btn) => {
+      el.samplesList.querySelectorAll(".sample-pill").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const name = btn.dataset.sample;
           if (state.mode !== "upload") setInputMode("upload");
@@ -493,22 +411,19 @@
         });
       });
     } catch {
-      el.samplesList.innerHTML = `<span class="samples-sub">No built-in samples available.</span>`;
+      el.samplesList.innerHTML = "";
     }
   }
 
   async function loadHistoryAndAnalytics() {
     try {
-      const [analytics, history] = await Promise.all([Api.getAnalytics(), Api.listHistory(40)]);
+      const [analytics, history] = await Promise.all([Api.getAnalytics(), Api.listHistory(25)]);
       el.kpiTotalScans.textContent = String(analytics.total_scans);
-      el.kpiPineapples.textContent = String(analytics.pineapples_detected_total);
       el.kpiReady.textContent = String(analytics.ready_to_harvest_total);
-      el.kpiRejections.textContent = String(analytics.non_pineapple_rejections);
-      el.kpiLatency.textContent = `${analytics.avg_inference_ms} ms`;
 
       const rows = history.scans || [];
       if (!rows.length) {
-        el.historyTableBody.innerHTML = `<tr><td colspan="9" class="empty-row">No inspections recorded yet.</td></tr>`;
+        el.historyTableBody.innerHTML = `<tr><td colspan="7" class="empty-row">No checks yet.</td></tr>`;
         return;
       }
 
@@ -525,17 +440,12 @@
           return `
             <tr>
               <td>#${r.id}</td>
-              <td>${r.created_at.replace("T", " ").slice(0, 19)}</td>
               <td>${r.source_type}</td>
               <td>${r.filename}</td>
               <td><span class="stage-pill ${tone}">${r.overall_stage_label}</span></td>
-              <td>${r.pineapple_count} (${r.ready_count})</td>
               <td>${Math.round(r.overall_confidence * 100)}%</td>
-              <td>${r.verified_stage || "—"}</td>
-              <td>
-                <a class="btn-chip" href="${Api.getReportUrl(r.id)}" target="_blank" rel="noopener">PDF</a>
-                <button class="btn-danger" data-delete-id="${r.id}">Delete</button>
-              </td>
+              <td><a class="chip-btn" href="${Api.getReportUrl(r.id)}" target="_blank" rel="noopener">PDF</a></td>
+              <td><button class="btn-danger" data-delete-id="${r.id}">Delete</button></td>
             </tr>
           `;
         })
@@ -548,7 +458,7 @@
         });
       });
     } catch (err) {
-      el.historyTableBody.innerHTML = `<tr><td colspan="9" class="empty-row">${err.message}</td></tr>`;
+      el.historyTableBody.innerHTML = `<tr><td colspan="7" class="empty-row">${err.message}</td></tr>`;
     }
   }
 
@@ -556,25 +466,30 @@
     try {
       const h = await Api.checkHealth();
       el.engineStatus.classList.remove("offline");
-      el.engineStatusText.textContent = h.ai_ready ? "Offline Vision AI Ready" : "AI Warming Up";
+      el.engineStatusText.textContent = h.ai_ready ? "AI Ready" : "Starting AI...";
     } catch {
       el.engineStatus.classList.add("offline");
-      el.engineStatusText.textContent = "Backend Offline";
+      el.engineStatusText.textContent = "Server Offline";
     }
   }
 
-  // Event Listeners
-  el.navTabs.forEach((btn) => {
-    btn.addEventListener("click", () => setActiveView(btn.dataset.view));
-  });
-
+  // Events
   el.btnModeUpload.addEventListener("click", () => setInputMode("upload"));
   el.btnModeCamera.addEventListener("click", () => setInputMode("camera"));
 
-  el.fileInput.addEventListener("change", (e) => {
-    if (e.target.files && e.target.files[0]) {
-      handleUploadedFile(e.target.files[0]);
+  el.btnToggleHistory.addEventListener("click", () => {
+    el.historyDrawer.classList.toggle("hidden");
+    if (!el.historyDrawer.classList.contains("hidden")) {
+      loadHistoryAndAnalytics();
+      el.historyDrawer.scrollIntoView({ behavior: "smooth" });
     }
+  });
+  el.btnCloseHistory.addEventListener("click", () => {
+    el.historyDrawer.classList.add("hidden");
+  });
+
+  el.fileInput.addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) handleUploadedFile(e.target.files[0]);
   });
 
   ["dragenter", "dragover"].forEach((evt) => {
@@ -596,9 +511,11 @@
     if (file) handleUploadedFile(file);
   });
 
-  el.btnStartCamera.addEventListener("click", startCamera);
-  el.btnStopCamera.addEventListener("click", stopCamera);
+  el.btnStopCamera.addEventListener("click", () => setInputMode("upload"));
   el.btnCaptureSave.addEventListener("click", () => scanLiveCameraFrame(true));
+  el.cameraSelect.addEventListener("change", () => {
+    if (state.mode === "camera") startCamera();
+  });
   el.chkAutoScan.addEventListener("change", () => {
     if (el.chkAutoScan.checked && state.stream) {
       scheduleNextAutoScan(250);
@@ -612,12 +529,10 @@
     btn.addEventListener("click", async () => {
       if (!state.lastResult || !state.lastResult.scan_id) return;
       const stage = btn.dataset.verify;
-      await Api.submitFeedback(state.lastResult.scan_id, stage, "Verified from scanner UI");
-      el.feedbackToast.textContent = `Saved verification: ${STAGE_LABELS[stage] || stage}`;
+      await Api.submitFeedback(state.lastResult.scan_id, stage, "Verified from UI");
+      el.feedbackToast.textContent = "Thanks! Saved your feedback.";
     });
   });
-
-  el.btnRefreshHistory.addEventListener("click", loadHistoryAndAnalytics);
 
   el.previewImage.addEventListener("load", () => {
     if (state.lastResult) drawBoundingBoxes(state.lastResult);

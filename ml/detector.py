@@ -171,23 +171,23 @@ class PineappleHarvestDetector:
 
         if stage_code == "READY_TO_HARVEST":
             explanation = (
-                f"Golden-yellow shell coverage ({yellow:.1f}%) with base-to-top progression "
-                f"({base_g:.0f}% -> {top_g:.0f}%) and healthy crown ({crown:.0f}%) indicates peak harvest maturity."
+                f"The pineapple looks golden yellow ({yellow:.0f}% shell color) with a fresh top ({crown:.0f}%), "
+                "meaning it has reached peak sweetness and is ready to pick today."
             )
         elif stage_code == "ALMOST_READY":
             explanation = (
-                f"Early color break detected ({yellow:.1f}% yellow, {base_g:.0f}% at base vs {top_g:.0f}% near crown). "
-                "Allow 3-7 more days on the plant for full sweetness."
+                f"It is starting to turn yellow near the bottom ({base_g:.0f}%) while staying greener at the top ({top_g:.0f}%). "
+                "Wait about 3 to 7 days before picking for best sweetness."
             )
         elif stage_code == "UNRIPE":
             explanation = (
-                f"Shell remains predominantly green ({green:.1f}% green, {yellow:.1f}% yellowing). "
-                "Wait 10-21 days before harvesting."
+                f"The shell is still mostly green ({green:.0f}% green, {yellow:.0f}% yellow). "
+                "It needs about 10 to 21 more days on the plant before harvesting."
             )
         else:
             explanation = (
-                f"Elevated deep amber/brown shell ratio ({amber:.1f}%) and crown freshness ({crown:.0f}%) "
-                "indicate past-peak maturity; pick promptly for processing."
+                f"The shell looks dark amber-brown ({amber:.0f}%) with a drier top ({crown:.0f}%), "
+                "showing it is past peak ripeness. Pick now for juice or immediate use."
             )
 
         return stage_code, stage_probs, bot, explanation

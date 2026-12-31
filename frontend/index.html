@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#065f46" />
-  <title>AnanasAI — Pineapple Harvest Readiness Detector</title>
+  <title>Pineapple Harvest Checker — Ready to Pick?</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/css/style.css" />
@@ -13,303 +13,194 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <img src="/assets/icon.svg" alt="AnanasAI Logo" class="brand-logo" />
+        <img src="/assets/icon.svg" alt="Pineapple Checker" class="brand-logo" />
         <div>
-          <span class="brand-name">AnanasAI</span>
-          <span class="brand-sub">Pineapple Harvest Vision</span>
+          <span class="brand-name">Pineapple Harvest Checker</span>
+          <span class="brand-sub">Snap or upload a photo to check if it is ready to pick</span>
         </div>
       </div>
 
-      <nav class="nav-tabs" aria-label="Primary navigation">
-        <button class="nav-tab active" data-view="scanner">Scanner</button>
-        <button class="nav-tab" data-view="history">History &amp; Analytics</button>
-        <button class="nav-tab" data-view="guide">Ripeness Guide</button>
-      </nav>
-
-      <div class="status-chip" id="engineStatus" title="Offline Vision AI status">
-        <span class="status-dot"></span>
-        <span id="engineStatusText">Checking AI...</span>
+      <div class="header-right">
+        <button class="btn btn-ghost btn-sm" id="btnToggleHistory">History</button>
+        <div class="status-chip" id="engineStatus">
+          <span class="status-dot"></span>
+          <span id="engineStatusText">Loading AI...</span>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container main-content">
-    <!-- SCANNER VIEW -->
-    <section id="view-scanner" class="view active">
-      <div class="scanner-grid">
-        <!-- LEFT: Camera / Upload Viewport -->
-        <div class="panel viewport-panel">
-          <div class="panel-header">
-            <div class="mode-switch" role="tablist" aria-label="Input source">
-              <button class="mode-btn active" id="btnModeUpload" data-mode="upload">
-                Upload Photo
-              </button>
-              <button class="mode-btn" id="btnModeCamera" data-mode="camera">
-                Live Camera
-              </button>
-            </div>
-            <span class="hint-pill" id="inputHintPill">Photo + AI Bounding Box</span>
+    <div class="main-grid">
+      <!-- STEP 1: Photo or Camera -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Add Photo or Open Camera</h2>
+          <div class="mode-switch">
+            <button class="mode-btn active" id="btnModeUpload">Upload Photo</button>
+            <button class="mode-btn" id="btnModeCamera">Use Camera</button>
           </div>
+        </div>
 
-          <!-- Upload Dropzone -->
-          <div id="uploadControls" class="upload-controls">
-            <label class="dropzone" id="dropzone" for="fileInput">
-              <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp" hidden />
-              <div class="dropzone-icon">&#128247;</div>
-              <div class="dropzone-title">Drop a pineapple photo here or click to browse</div>
-              <div class="dropzone-sub">Supports JPG, PNG, WEBP up to 12 MB &bull; Works offline</div>
+        <!-- Upload Controls -->
+        <div id="uploadControls">
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp" hidden />
+            <span class="drop-icon">&#128247;</span>
+            <span class="drop-title">Click to choose a photo or drop it here</span>
+          </label>
+        </div>
+
+        <!-- Camera Controls -->
+        <div id="cameraControls" class="camera-controls hidden">
+          <div class="camera-bar">
+            <button id="btnCaptureSave" class="btn btn-gold">Check Pineapple Now</button>
+            <label class="auto-check">
+              <input type="checkbox" id="chkAutoScan" />
+              <span>Auto-Check</span>
             </label>
+            <select id="cameraSelect" class="select-input hidden" aria-label="Choose camera"></select>
+            <button id="btnStopCamera" class="btn btn-ghost btn-sm">Close Camera</button>
           </div>
+          <div id="cameraError" class="alert-warn hidden"></div>
+        </div>
 
-          <!-- Camera Controls -->
-          <div id="cameraControls" class="camera-controls hidden">
-            <div class="camera-toolbar">
-              <select id="cameraSelect" class="select-input" aria-label="Select camera"></select>
-              <button id="btnStartCamera" class="btn btn-primary">Start Camera</button>
-              <button id="btnStopCamera" class="btn btn-ghost hidden">Stop</button>
-              <button id="btnCaptureSave" class="btn btn-gold hidden">Capture &amp; Save</button>
-              <label class="toggle-wrap" title="Continuously scan live camera frames">
-                <input type="checkbox" id="chkAutoScan" />
-                <span>Auto-Scan</span>
-              </label>
-            </div>
-            <div id="cameraError" class="alert alert-warn hidden"></div>
+        <!-- Image / Video Preview -->
+        <div class="viewport" id="stageFrame">
+          <video id="cameraVideo" class="media-layer hidden" autoplay playsinline muted></video>
+          <img id="previewImage" class="media-layer hidden" alt="Pineapple preview" />
+          <canvas id="overlayCanvas" class="overlay-layer"></canvas>
+          <div id="emptyStage" class="empty-stage">
+            <p>Your pineapple photo or live camera view will appear here.</p>
           </div>
-
-          <!-- Stage Viewport with Canvas Bounding-Box Overlay -->
-          <div class="stage-frame" id="stageFrame">
-            <video id="cameraVideo" class="media-layer hidden" autoplay playsinline muted></video>
-            <img id="previewImage" class="media-layer hidden" alt="Selected pineapple preview" />
-            <canvas id="overlayCanvas" class="overlay-layer"></canvas>
-            <div id="emptyStage" class="empty-stage">
-              <div class="empty-badge">Ready to Inspect</div>
-              <p>Upload a photo, start your camera, or pick a built-in field sample below to detect pineapples and grade harvest readiness.</p>
-            </div>
-            <div id="scanSpinner" class="scan-spinner hidden">
-              <div class="spinner-ring"></div>
-              <span>Analyzing shell maturity &amp; crown...</span>
-            </div>
-          </div>
-
-          <!-- Built-in Sample Gallery -->
-          <div class="samples-bar">
-            <div class="samples-header">
-              <span class="samples-title">Quick Test Samples</span>
-              <span class="samples-sub">One-click verification across ripeness &amp; non-pineapple objects</span>
-            </div>
-            <div id="samplesList" class="samples-list"></div>
+          <div id="scanSpinner" class="scan-spinner hidden">
+            <div class="spinner-ring"></div>
+            <span>Checking pineapple...</span>
           </div>
         </div>
 
-        <!-- RIGHT: AI Harvest Verdict & Botanical Analysis -->
-        <div class="panel results-panel">
-          <div class="verdict-card" id="verdictCard" data-tone="neutral">
-            <div class="verdict-top">
-              <span class="verdict-kicker">HARVEST READINESS VERDICT</span>
-              <span class="latency-badge" id="latencyBadge">-- ms</span>
-            </div>
-            <h1 class="verdict-title" id="verdictTitle">Awaiting Image</h1>
-            <p class="verdict-summary" id="verdictSummary">
-              Upload a photo or start your camera to run offline Vision AI detection and ripeness grading.
-            </p>
-            <div class="verdict-stats">
-              <div class="mini-stat">
-                <span class="mini-label">Pineapples</span>
-                <strong id="statCount">0</strong>
-              </div>
-              <div class="mini-stat">
-                <span class="mini-label">Ready Now</span>
-                <strong id="statReady">0</strong>
-              </div>
-              <div class="mini-stat">
-                <span class="mini-label">Confidence</span>
-                <strong id="statConf">--</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- Multi-pineapple selector (when >1 pineapple detected) -->
-          <div id="detectionTabsWrap" class="detection-tabs-wrap hidden">
-            <span class="section-label">Detected Fruits in Frame</span>
-            <div id="detectionTabs" class="detection-tabs"></div>
-          </div>
-
-          <!-- Detailed Fruit Inspector -->
-          <div id="fruitDetails" class="fruit-details hidden">
-            <div class="detail-block">
-              <div class="detail-block-head">
-                <span class="section-label">4-Stage AI Ripeness Probabilities</span>
-                <span class="decision-pill" id="decisionPill">--</span>
-              </div>
-              <div class="prob-bars" id="probBars"></div>
-            </div>
-
-            <div class="detail-block">
-              <span class="section-label">Botanical Shell &amp; Crown Analysis</span>
-              <div class="botanical-grid">
-                <div class="metric-card">
-                  <span>Shell Yellowing</span>
-                  <strong id="metricYellowing">0%</strong>
-                </div>
-                <div class="metric-card">
-                  <span>Green Shell</span>
-                  <strong id="metricGreen">0%</strong>
-                </div>
-                <div class="metric-card">
-                  <span>Amber / Bruising</span>
-                  <strong id="metricAmber">0%</strong>
-                </div>
-                <div class="metric-card">
-                  <span>Crown Freshness</span>
-                  <strong id="metricCrown">0%</strong>
-                </div>
-              </div>
-
-              <div class="wave-card">
-                <div class="wave-head">
-                  <span>Bottom-to-Top Ripening Wave</span>
-                  <span id="metricMaturityIdx">Maturity Index: --</span>
-                </div>
-                <div class="wave-bars">
-                  <div class="wave-row">
-                    <span>Top Third</span>
-                    <div class="bar-track"><div class="bar-fill gold" id="barTopGold"></div></div>
-                    <strong id="valTopGold">0%</strong>
-                  </div>
-                  <div class="wave-row">
-                    <span>Middle Third</span>
-                    <div class="bar-track"><div class="bar-fill gold" id="barMidGold"></div></div>
-                    <strong id="valMidGold">0%</strong>
-                  </div>
-                  <div class="wave-row">
-                    <span>Base Third</span>
-                    <div class="bar-track"><div class="bar-fill gold" id="barBaseGold"></div></div>
-                    <strong id="valBaseGold">0%</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="detail-block guidance-grid">
-              <div class="guidance-box">
-                <span class="section-label">Harvest Window</span>
-                <p id="textHarvestWindow">--</p>
-              </div>
-              <div class="guidance-box">
-                <span class="section-label">Visual Reasoning</span>
-                <p id="textExplanation">--</p>
-              </div>
-              <div class="guidance-box full">
-                <span class="section-label">Post-Harvest &amp; Storage Guidance</span>
-                <p id="textStorage">--</p>
-              </div>
-            </div>
-
-            <div id="scanActions" class="scan-actions hidden">
-              <a id="btnDownloadPdf" class="btn btn-primary" href="#" target="_blank" rel="noopener">
-                Download PDF Report
-              </a>
-              <div class="feedback-group">
-                <span>Verify label:</span>
-                <button class="btn-chip" data-verify="UNRIPE">Unripe</button>
-                <button class="btn-chip" data-verify="ALMOST_READY">Almost Ready</button>
-                <button class="btn-chip" data-verify="READY_TO_HARVEST">Ready</button>
-                <button class="btn-chip" data-verify="OVERRIPE">Overripe</button>
-              </div>
-              <span id="feedbackToast" class="feedback-toast"></span>
-            </div>
-          </div>
+        <!-- Simple 1-Click Test Examples -->
+        <div class="quick-try">
+          <span class="quick-label">Try an example:</span>
+          <div id="samplesList" class="sample-pills"></div>
         </div>
+      </section>
+
+      <!-- STEP 2: Simple Plain-English Result -->
+      <section class="card result-card">
+        <div class="card-head">
+          <h2>2. Harvest Result</h2>
+          <span class="speed-tag" id="latencyBadge">Ready</span>
+        </div>
+
+        <div class="verdict-box" id="verdictCard" data-tone="neutral">
+          <div class="verdict-row">
+            <span class="action-pill" id="decisionPill">WAITING</span>
+            <span class="conf-pill" id="statConf">--</span>
+          </div>
+          <h1 class="verdict-title" id="verdictTitle">Pick a photo to start</h1>
+          <p class="verdict-desc" id="verdictSummary">
+            Point your camera at a pineapple or upload a picture. We will tell you if it is ready to harvest.
+          </p>
+        </div>
+
+        <!-- Multiple pineapples switcher (only shown if >1 fruit in photo) -->
+        <div id="detectionTabsWrap" class="multi-fruit hidden">
+          <span class="small-label">Pineapples found in photo (<strong id="statCount">0</strong>):</span>
+          <div id="detectionTabs" class="sample-pills"></div>
+        </div>
+
+        <!-- Simple Ripeness Meter & Action Advice -->
+        <div id="fruitDetails" class="fruit-details hidden">
+          <div class="meter-box">
+            <div class="meter-head">
+              <span>Ripeness Level</span>
+              <strong id="meterLabel">--</strong>
+            </div>
+            <div class="ripeness-scale">
+              <div class="scale-segment seg-unripe">Unripe</div>
+              <div class="scale-segment seg-almost">Almost</div>
+              <div class="scale-segment seg-ready">Ready!</div>
+              <div class="scale-segment seg-overripe">Overripe</div>
+              <div class="scale-marker" id="scaleMarker"></div>
+            </div>
+          </div>
+
+          <div class="advice-box">
+            <div class="advice-item">
+              <span class="advice-label">What to do</span>
+              <p id="textHarvestWindow">--</p>
+            </div>
+            <div class="advice-item">
+              <span class="advice-label">Why the AI says this</span>
+              <p id="textExplanation">--</p>
+            </div>
+            <div class="advice-item">
+              <span class="advice-label">Storage tip</span>
+              <p id="textStorage">--</p>
+            </div>
+          </div>
+
+          <!-- Optional Technical Details (collapsed by default so normal users aren't overwhelmed) -->
+          <details class="more-details">
+            <summary>More details &amp; PDF report</summary>
+            <div class="details-body">
+              <div class="mini-metrics">
+                <div><span>Yellow Shell</span><strong id="metricYellowing">0%</strong></div>
+                <div><span>Green Shell</span><strong id="metricGreen">0%</strong></div>
+                <div><span>Fresh Crown</span><strong id="metricCrown">0%</strong></div>
+                <div><span>Ready Count</span><strong id="statReady">0</strong></div>
+              </div>
+              <div class="details-actions" id="scanActions">
+                <a id="btnDownloadPdf" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener">
+                  Download PDF Report
+                </a>
+                <div class="verify-row">
+                  <span>Was this right?</span>
+                  <button class="chip-btn" data-verify="READY_TO_HARVEST">Ready</button>
+                  <button class="chip-btn" data-verify="ALMOST_READY">Almost</button>
+                  <button class="chip-btn" data-verify="UNRIPE">Unripe</button>
+                  <button class="chip-btn" data-verify="OVERRIPE">Overripe</button>
+                </div>
+                <span id="feedbackToast" class="feedback-toast"></span>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Simple 4-Stage Visual Legend at bottom when waiting or always clean -->
+        <div class="simple-legend" id="simpleLegend">
+          <span class="legend-dot ready">Ready = Golden yellow</span>
+          <span class="legend-dot almost">Almost = Turning yellow at base</span>
+          <span class="legend-dot unripe">Unripe = Still green</span>
+          <span class="legend-dot overripe">Overripe = Dark brown/soft</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Collapsible History Drawer / Modal Section -->
+    <section id="historyDrawer" class="card history-drawer hidden">
+      <div class="card-head">
+        <h2>Recent Checks (<span id="kpiTotalScans">0</span> total &bull; <span id="kpiReady">0</span> ready)</h2>
+        <button id="btnCloseHistory" class="btn btn-ghost btn-sm">Close</button>
       </div>
-    </section>
-
-    <!-- HISTORY & ANALYTICS VIEW -->
-    <section id="view-history" class="view">
-      <div class="analytics-grid" id="analyticsCards">
-        <div class="kpi-card">
-          <span>Total Scans</span>
-          <strong id="kpiTotalScans">0</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Pineapples Inspected</span>
-          <strong id="kpiPineapples">0</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Ready to Harvest</span>
-          <strong id="kpiReady">0</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Non-Pineapple Rejections</span>
-          <strong id="kpiRejections">0</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Avg AI Latency</span>
-          <strong id="kpiLatency">0 ms</strong>
-        </div>
-      </div>
-
-      <div class="panel history-panel">
-        <div class="panel-header">
-          <h2>Recent Harvest Inspections</h2>
-          <button id="btnRefreshHistory" class="btn btn-ghost">Refresh</button>
-        </div>
-        <div class="table-wrap">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Time</th>
-                <th>Source</th>
-                <th>File / Label</th>
-                <th>Verdict</th>
-                <th>Count (Ready)</th>
-                <th>Confidence</th>
-                <th>Verified</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBody">
-              <tr><td colspan="9" class="empty-row">No inspections recorded yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- RIPENESS GUIDE VIEW -->
-    <section id="view-guide" class="view">
-      <div class="panel guide-intro">
-        <h2>How AnanasAI Grades Pineapple Harvest Readiness</h2>
-        <p>
-          Pineapples are non-climacteric fruits: unlike bananas or mangoes, they do <strong>not</strong> accumulate additional sugar once cut from the plant. Harvesting at the right shell color break and fruitlet flatness maximizes Brix sweetness while preserving transport life.
-        </p>
-      </div>
-
-      <div class="guide-cards">
-        <article class="guide-card tone-unripe">
-          <span class="guide-badge">Stage 1 &bull; Do Not Harvest</span>
-          <h3>Not Ready (Unripe)</h3>
-          <p><strong>Shell:</strong> Deep dark green (&lt;10% golden break) with sharp, pointed fruitlet eyes.</p>
-          <p><strong>Action:</strong> Leave on the plant for 10–21 more days. Cutting now yields sour, fibrous flesh.</p>
-        </article>
-        <article class="guide-card tone-almost">
-          <span class="guide-badge">Stage 2 &bull; Wait 3–7 Days</span>
-          <h3>Almost Ready (Turning)</h3>
-          <p><strong>Shell:</strong> Pale yellow-gold break appearing in the bottom 15–35% while upper eyes remain green.</p>
-          <p><strong>Action:</strong> Wait 3–7 days for peak local sweetness, or harvest only for multi-day refrigerated export.</p>
-        </article>
-        <article class="guide-card tone-ready">
-          <span class="guide-badge">Stage 3 &bull; Harvest Now</span>
-          <h3>Ready to Harvest</h3>
-          <p><strong>Shell:</strong> Rich golden-yellow covering 35–85% of the fruit body from base upward, flattened eyes, fresh green crown.</p>
-          <p><strong>Action:</strong> Optimal harvest window for peak aroma, sweetness, and fresh consumption.</p>
-        </article>
-        <article class="guide-card tone-overripe">
-          <span class="guide-badge">Stage 4 &bull; Process Immediately</span>
-          <h3>Overripe / Past Peak</h3>
-          <p><strong>Shell:</strong> Deep amber-orange to darkened brownish patches, dull skin, or wilting crown tips.</p>
-          <p><strong>Action:</strong> Pick immediately for juice, canning, or immediate use; inspect for bruising or fermentation.</p>
-        </article>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Source</th>
+              <th>Photo</th>
+              <th>Result</th>
+              <th>Confidence</th>
+              <th>Report</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr><td colspan="7" class="empty-row">No checks yet.</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
   </main>
