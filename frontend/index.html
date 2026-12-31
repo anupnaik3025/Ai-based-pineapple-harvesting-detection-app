@@ -3,118 +3,126 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#065f46" />
-  <title>Pineapple Harvest Checker — Ready to Pick?</title>
+  <meta name="theme-color" content="#064E3B" />
+  <title>PineHarvest — Farmer Pineapple Detector</title>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="icon" type="image/png" href="/assets/app_logo.png" />
   <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
+  <!-- Animated Entry Splash / Loading Screen -->
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-inner">
+      <img src="/assets/app_logo.png" alt="PineHarvest Logo" class="splash-logo" />
+      <h1 class="splash-title">PineHarvest</h1>
+      <p class="splash-sub">Smart Harvest Assistant for Pineapple Farmers</p>
+      <div class="splash-loader">
+        <div class="splash-bar" id="splashBar"></div>
+      </div>
+      <span class="splash-status" id="splashStatus">Preparing AI Crop Scanner...</span>
+    </div>
+  </div>
+
+  <!-- App Header -->
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <img src="/assets/icon.svg" alt="Pineapple Checker" class="brand-logo" />
+        <img src="/assets/app_logo.png" alt="PineHarvest" class="brand-logo" />
         <div>
-          <span class="brand-name">Pineapple Harvest Checker</span>
-          <span class="brand-sub">Snap or upload a photo to check if it is ready to pick</span>
+          <span class="brand-name">PineHarvest</span>
+          <span class="brand-sub" id="farmSubtitle">Farmer Field Companion</span>
         </div>
       </div>
 
       <div class="header-right">
-        <button class="btn btn-ghost btn-sm" id="btnToggleHistory">History</button>
-        <div class="status-chip" id="engineStatus">
-          <span class="status-dot"></span>
-          <span id="engineStatusText">Loading AI...</span>
-        </div>
+        <a class="btn btn-gold btn-sm hidden" id="btnDownloadApk" href="/api/download/PineHarvest.apk" download="PineHarvest.apk">Get Android App</a>
+        <button class="btn btn-ghost btn-sm" id="btnOpenHistory">My Field Log</button>
+        <button class="account-pill" id="btnAccount" title="Farmer & Google Account">
+          <span class="avatar-circle" id="accountAvatar">F</span>
+          <span id="accountLabel">Sign In</span>
+        </button>
       </div>
     </div>
   </header>
 
   <main class="container main-content">
     <div class="main-grid">
-      <!-- STEP 1: Photo or Camera -->
+      <!-- LEFT: Camera / Photo Capture -->
       <section class="card">
         <div class="card-head">
-          <h2>1. Add Photo or Open Camera</h2>
+          <h2>Scan Pineapple</h2>
           <div class="mode-switch">
-            <button class="mode-btn active" id="btnModeUpload">Upload Photo</button>
-            <button class="mode-btn" id="btnModeCamera">Use Camera</button>
+            <button class="mode-btn active" id="btnModeUpload">Gallery Photo</button>
+            <button class="mode-btn" id="btnModeCamera">Field Camera</button>
           </div>
         </div>
 
-        <!-- Upload Controls -->
+        <!-- Photo Upload -->
         <div id="uploadControls">
           <label class="dropzone" id="dropzone" for="fileInput">
             <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp" hidden />
             <span class="drop-icon">&#128247;</span>
-            <span class="drop-title">Click to choose a photo or drop it here</span>
+            <span class="drop-title">Tap to pick a pineapple photo from gallery</span>
           </label>
         </div>
 
-        <!-- Camera Controls -->
+        <!-- Live Camera Controls -->
         <div id="cameraControls" class="camera-controls hidden">
           <div class="camera-bar">
-            <button id="btnCaptureSave" class="btn btn-gold">Check Pineapple Now</button>
+            <button id="btnCaptureSave" class="btn btn-gold">Scan Pineapple</button>
             <label class="auto-check">
               <input type="checkbox" id="chkAutoScan" />
-              <span>Auto-Check</span>
+              <span>Live Auto-Scan</span>
             </label>
             <select id="cameraSelect" class="select-input hidden" aria-label="Choose camera"></select>
-            <button id="btnStopCamera" class="btn btn-ghost btn-sm">Close Camera</button>
+            <button id="btnStopCamera" class="btn btn-ghost btn-sm">Close</button>
           </div>
           <div id="cameraError" class="alert-warn hidden"></div>
         </div>
 
-        <!-- Image / Video Preview -->
+        <!-- Frame Viewport -->
         <div class="viewport" id="stageFrame">
           <video id="cameraVideo" class="media-layer hidden" autoplay playsinline muted></video>
           <img id="previewImage" class="media-layer hidden" alt="Pineapple preview" />
           <canvas id="overlayCanvas" class="overlay-layer"></canvas>
           <div id="emptyStage" class="empty-stage">
-            <p>Your pineapple photo or live camera view will appear here.</p>
+            <img src="/assets/app_logo.png" alt="" class="empty-logo" />
+            <p>Point your camera at a pineapple in the field or pick a photo to check harvest readiness.</p>
           </div>
           <div id="scanSpinner" class="scan-spinner hidden">
             <div class="spinner-ring"></div>
-            <span>Checking pineapple...</span>
+            <span>Inspecting pineapple...</span>
           </div>
-        </div>
-
-        <!-- Simple 1-Click Test Examples -->
-        <div class="quick-try">
-          <span class="quick-label">Try an example:</span>
-          <div id="samplesList" class="sample-pills"></div>
         </div>
       </section>
 
-      <!-- STEP 2: Simple Plain-English Result -->
+      <!-- RIGHT: Farmer Harvest Decision -->
       <section class="card result-card">
         <div class="card-head">
-          <h2>2. Harvest Result</h2>
-          <span class="speed-tag" id="latencyBadge">Ready</span>
+          <h2>Harvest Decision</h2>
         </div>
 
         <div class="verdict-box" id="verdictCard" data-tone="neutral">
           <div class="verdict-row">
-            <span class="action-pill" id="decisionPill">WAITING</span>
+            <span class="action-pill" id="decisionPill">READY TO SCAN</span>
             <span class="conf-pill" id="statConf">--</span>
           </div>
-          <h1 class="verdict-title" id="verdictTitle">Pick a photo to start</h1>
+          <h1 class="verdict-title" id="verdictTitle">Waiting for photo</h1>
           <p class="verdict-desc" id="verdictSummary">
-            Point your camera at a pineapple or upload a picture. We will tell you if it is ready to harvest.
+            Take a clear picture of the pineapple fruit body to see if it is ready to harvest today.
           </p>
         </div>
 
-        <!-- Multiple pineapples switcher (only shown if >1 fruit in photo) -->
         <div id="detectionTabsWrap" class="multi-fruit hidden">
-          <span class="small-label">Pineapples found in photo (<strong id="statCount">0</strong>):</span>
+          <span class="small-label">Pineapples detected (<strong id="statCount">0</strong>):</span>
           <div id="detectionTabs" class="sample-pills"></div>
         </div>
 
-        <!-- Simple Ripeness Meter & Action Advice -->
         <div id="fruitDetails" class="fruit-details hidden">
           <div class="meter-box">
             <div class="meter-head">
-              <span>Ripeness Level</span>
+              <span>Maturity Stage</span>
               <strong id="meterLabel">--</strong>
             </div>
             <div class="ripeness-scale">
@@ -128,60 +136,39 @@
 
           <div class="advice-box">
             <div class="advice-item">
-              <span class="advice-label">What to do</span>
+              <span class="advice-label">Harvest Action</span>
               <p id="textHarvestWindow">--</p>
             </div>
             <div class="advice-item">
-              <span class="advice-label">Why the AI says this</span>
+              <span class="advice-label">Field Observation</span>
               <p id="textExplanation">--</p>
             </div>
             <div class="advice-item">
-              <span class="advice-label">Storage tip</span>
+              <span class="advice-label">Post-Harvest Handling</span>
               <p id="textStorage">--</p>
             </div>
           </div>
 
-          <!-- Optional Technical Details (collapsed by default so normal users aren't overwhelmed) -->
-          <details class="more-details">
-            <summary>More details &amp; PDF report</summary>
-            <div class="details-body">
-              <div class="mini-metrics">
-                <div><span>Yellow Shell</span><strong id="metricYellowing">0%</strong></div>
-                <div><span>Green Shell</span><strong id="metricGreen">0%</strong></div>
-                <div><span>Fresh Crown</span><strong id="metricCrown">0%</strong></div>
-                <div><span>Ready Count</span><strong id="statReady">0</strong></div>
-              </div>
-              <div class="details-actions" id="scanActions">
-                <a id="btnDownloadPdf" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener">
-                  Download PDF Report
-                </a>
-                <div class="verify-row">
-                  <span>Was this right?</span>
-                  <button class="chip-btn" data-verify="READY_TO_HARVEST">Ready</button>
-                  <button class="chip-btn" data-verify="ALMOST_READY">Almost</button>
-                  <button class="chip-btn" data-verify="UNRIPE">Unripe</button>
-                  <button class="chip-btn" data-verify="OVERRIPE">Overripe</button>
-                </div>
-                <span id="feedbackToast" class="feedback-toast"></span>
-              </div>
-            </div>
-          </details>
+          <div class="result-footer" id="scanActions">
+            <a id="btnDownloadPdf" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener">
+              Download Field PDF Report
+            </a>
+          </div>
         </div>
 
-        <!-- Simple 4-Stage Visual Legend at bottom when waiting or always clean -->
-        <div class="simple-legend" id="simpleLegend">
-          <span class="legend-dot ready">Ready = Golden yellow</span>
-          <span class="legend-dot almost">Almost = Turning yellow at base</span>
-          <span class="legend-dot unripe">Unripe = Still green</span>
-          <span class="legend-dot overripe">Overripe = Dark brown/soft</span>
+        <div class="simple-legend">
+          <span class="legend-dot ready">Ready = Golden shell</span>
+          <span class="legend-dot almost">Almost = Turning at base</span>
+          <span class="legend-dot unripe">Unripe = Deep green</span>
+          <span class="legend-dot overripe">Overripe = Dark amber/soft</span>
         </div>
       </section>
     </div>
 
-    <!-- Collapsible History Drawer / Modal Section -->
+    <!-- Farmer Field Log Drawer -->
     <section id="historyDrawer" class="card history-drawer hidden">
       <div class="card-head">
-        <h2>Recent Checks (<span id="kpiTotalScans">0</span> total &bull; <span id="kpiReady">0</span> ready)</h2>
+        <h2>My Field Log (<span id="kpiTotalScans">0</span> checks &bull; <span id="kpiReady">0</span> ready)</h2>
         <button id="btnCloseHistory" class="btn btn-ghost btn-sm">Close</button>
       </div>
       <div class="table-wrap">
@@ -190,20 +177,56 @@
             <tr>
               <th>#</th>
               <th>Source</th>
-              <th>Photo</th>
-              <th>Result</th>
+              <th>Harvest Result</th>
               <th>Confidence</th>
               <th>Report</th>
               <th></th>
             </tr>
           </thead>
           <tbody id="historyTableBody">
-            <tr><td colspan="7" class="empty-row">No checks yet.</td></tr>
+            <tr><td colspan="6" class="empty-row">No field checks recorded yet.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
   </main>
+
+  <!-- Google & Farmer Account Linking Modal -->
+  <div id="accountModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2>Farmer Account</h2>
+        <button id="btnCloseModal" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <p class="modal-sub" id="accountStatusDesc">
+        Link your Google account or save your farm profile to keep your own field scan history.
+      </p>
+
+      <div id="googleBtnWrap" class="google-wrap hidden">
+        <div id="googleSignInDiv"></div>
+      </div>
+
+      <form id="farmerAuthForm" class="auth-form">
+        <label>
+          Farmer Name
+          <input type="text" id="inputFarmerName" required placeholder="e.g. Ramesh Kumar" />
+        </label>
+        <label>
+          Farm Name
+          <input type="text" id="inputFarmName" required placeholder="e.g. Green Valley Pineapple Farm" />
+        </label>
+        <label>
+          Google / Email (optional)
+          <input type="email" id="inputFarmerEmail" placeholder="farmer@gmail.com" />
+        </label>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Save &amp; Link Account</button>
+          <button type="button" id="btnSignOut" class="btn btn-ghost hidden">Sign Out</button>
+        </div>
+      </form>
+      <p class="auth-note" id="authNote"></p>
+    </div>
+  </div>
 
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>

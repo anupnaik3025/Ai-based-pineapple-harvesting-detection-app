@@ -1,0 +1,12 @@
+{
+  "onnx_size_mb": 12.27,
+  "val_samples": 80,
+  "ort_gate_accuracy": 0.9,
+  "ort_ripeness_agreement": 0.6735,
+  "stage_order": [
+    "UNRIPE",
+    "ALMOST_READY",
+    "READY_TO_HARVEST",
+    "OVERRIPE"
+  ]
+}

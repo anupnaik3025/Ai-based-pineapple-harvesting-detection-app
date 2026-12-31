@@ -1,16 +1,21 @@
 {
-  "name": "AnanasAI — Pineapple Harvest Detector",
-  "short_name": "AnanasAI",
-  "description": "Offline Vision AI app for detecting pineapples and grading harvest readiness from photos or live camera.",
+  "name": "PineHarvest — Farmer Pineapple Detector",
+  "short_name": "PineHarvest",
+  "description": "Farmer app for checking pineapple harvest readiness from camera or photo.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1914",
-  "theme_color": "#065f46",
+  "background_color": "#064E3B",
+  "theme_color": "#064E3B",
   "icons": [
     {
-      "src": "/assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }

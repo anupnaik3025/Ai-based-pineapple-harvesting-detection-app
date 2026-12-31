@@ -1,5 +1,5 @@
 /**
- * Pineapple Harvest Checker — Simple, everyday UI controller.
+ * PineHarvest Web Companion — Farmer-focused UI with Splash Screen & Account Linking.
  */
 (() => {
   const STAGE_COLORS = {
@@ -14,7 +14,7 @@
     READY: "PICK TODAY",
     WAIT_3_TO_7_DAYS: "WAIT 3-7 DAYS",
     DO_NOT_HARVEST: "WAIT 10-21 DAYS",
-    HARVEST_IMMEDIATELY_PROCESS: "PICK NOW FOR JUICE",
+    HARVEST_IMMEDIATELY_PROCESS: "PICK FOR JUICE NOW",
     NO_FRUIT: "NOT A PINEAPPLE"
   };
 
@@ -25,29 +25,29 @@
     OVERRIPE: "87.5%"
   };
 
-  const SAMPLE_SHORT_NAMES = {
-    "ready_golden_pineapple.jpg": "Ripe Pineapple",
-    "unripe_green_pineapple.jpg": "Unripe Pineapple",
-    "almost_ready_pineapple.jpg": "Almost Ready",
-    "overripe_pineapple.jpg": "Overripe",
-    "non_pineapple_banana.jpg": "Banana (Test Guard)"
-  };
-
   const state = {
     mode: "upload",
     stream: null,
     autoScanTimer: null,
     isAnalyzing: false,
     lastResult: null,
-    selectedDetectionIdx: 0
+    selectedDetectionIdx: 0,
+    user: null,
+    googleClientId: ""
   };
 
   const el = {
-    engineStatus: document.getElementById("engineStatus"),
-    engineStatusText: document.getElementById("engineStatusText"),
-    btnToggleHistory: document.getElementById("btnToggleHistory"),
+    splashScreen: document.getElementById("splashScreen"),
+    splashBar: document.getElementById("splashBar"),
+    splashStatus: document.getElementById("splashStatus"),
+    farmSubtitle: document.getElementById("farmSubtitle"),
+    btnOpenHistory: document.getElementById("btnOpenHistory"),
+    btnDownloadApk: document.getElementById("btnDownloadApk"),
     btnCloseHistory: document.getElementById("btnCloseHistory"),
     historyDrawer: document.getElementById("historyDrawer"),
+    btnAccount: document.getElementById("btnAccount"),
+    accountAvatar: document.getElementById("accountAvatar"),
+    accountLabel: document.getElementById("accountLabel"),
     btnModeUpload: document.getElementById("btnModeUpload"),
     btnModeCamera: document.getElementById("btnModeCamera"),
     uploadControls: document.getElementById("uploadControls"),
@@ -65,9 +65,7 @@
     overlayCanvas: document.getElementById("overlayCanvas"),
     emptyStage: document.getElementById("emptyStage"),
     scanSpinner: document.getElementById("scanSpinner"),
-    samplesList: document.getElementById("samplesList"),
     verdictCard: document.getElementById("verdictCard"),
-    latencyBadge: document.getElementById("latencyBadge"),
     decisionPill: document.getElementById("decisionPill"),
     statConf: document.getElementById("statConf"),
     verdictTitle: document.getElementById("verdictTitle"),
@@ -81,16 +79,21 @@
     textHarvestWindow: document.getElementById("textHarvestWindow"),
     textExplanation: document.getElementById("textExplanation"),
     textStorage: document.getElementById("textStorage"),
-    metricYellowing: document.getElementById("metricYellowing"),
-    metricGreen: document.getElementById("metricGreen"),
-    metricCrown: document.getElementById("metricCrown"),
-    statReady: document.getElementById("statReady"),
-    scanActions: document.getElementById("scanActions"),
     btnDownloadPdf: document.getElementById("btnDownloadPdf"),
-    feedbackToast: document.getElementById("feedbackToast"),
     historyTableBody: document.getElementById("historyTableBody"),
     kpiTotalScans: document.getElementById("kpiTotalScans"),
-    kpiReady: document.getElementById("kpiReady")
+    kpiReady: document.getElementById("kpiReady"),
+    accountModal: document.getElementById("accountModal"),
+    btnCloseModal: document.getElementById("btnCloseModal"),
+    accountStatusDesc: document.getElementById("accountStatusDesc"),
+    googleBtnWrap: document.getElementById("googleBtnWrap"),
+    googleSignInDiv: document.getElementById("googleSignInDiv"),
+    farmerAuthForm: document.getElementById("farmerAuthForm"),
+    inputFarmerName: document.getElementById("inputFarmerName"),
+    inputFarmName: document.getElementById("inputFarmName"),
+    inputFarmerEmail: document.getElementById("inputFarmerEmail"),
+    btnSignOut: document.getElementById("btnSignOut"),
+    authNote: document.getElementById("authNote")
   };
 
   function setInputMode(mode) {
@@ -99,12 +102,8 @@
     el.btnModeCamera.classList.toggle("active", mode === "camera");
     el.uploadControls.classList.toggle("hidden", mode !== "upload");
     el.cameraControls.classList.toggle("hidden", mode !== "camera");
-
-    if (mode === "upload") {
-      stopCamera();
-    } else {
-      startCamera();
-    }
+    if (mode === "upload") stopCamera();
+    else startCamera();
   }
 
   function clearOverlay() {
@@ -141,8 +140,8 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (!result || !result.detections || !result.detections.length) return;
-
     const rect = getMediaContentRect();
+
     result.detections.forEach((det, idx) => {
       const color = STAGE_COLORS[det.badge_tone] || "#22c55e";
       const isSelected = idx === state.selectedDetectionIdx;
@@ -154,7 +153,7 @@
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = isSelected ? 3.5 : 2;
-      if (!isSelected) ctx.globalAlpha = 0.7;
+      if (!isSelected) ctx.globalAlpha = 0.72;
       ctx.strokeRect(bx, by, bw, bh);
 
       const label = `${det.stage_label} (${Math.round(det.ripeness_confidence * 100)}%)`;
@@ -195,20 +194,15 @@
     el.textExplanation.textContent = det.explanation;
     el.textStorage.textContent = det.storage_guidance;
 
-    const bot = det.botanical;
-    el.metricYellowing.textContent = `${bot.yellowing_pct.toFixed(0)}%`;
-    el.metricGreen.textContent = `${bot.green_shell_pct.toFixed(0)}%`;
-    el.metricCrown.textContent = `${bot.crown_freshness_pct.toFixed(0)}%`;
-    el.statReady.textContent = String(res.ready_count);
-
     if (res.scan_id) {
-      el.scanActions.classList.remove("hidden");
-      el.btnDownloadPdf.href = Api.getReportUrl(res.scan_id);
-      el.feedbackToast.textContent = "";
+      el.btnDownloadPdf.classList.remove("hidden");
+      el.btnDownloadPdf.onclick = (e) => {
+        e.preventDefault();
+        Api.downloadReportPdf(res.scan_id).catch(() => undefined);
+      };
     } else {
-      el.scanActions.classList.add("hidden");
+      el.btnDownloadPdf.classList.add("hidden");
     }
-
     drawBoundingBoxes(res);
   }
 
@@ -217,7 +211,6 @@
     state.selectedDetectionIdx = 0;
 
     el.verdictCard.dataset.tone = result.overall_badge_tone || "none";
-    el.latencyBadge.textContent = `Checked in ${Math.round(result.inference_ms)} ms`;
     el.decisionPill.textContent =
       PLAIN_ACTION_PILLS[result.overall_harvest_decision] || "RESULT";
     el.statConf.textContent = `${Math.round(result.overall_confidence * 100)}% sure`;
@@ -231,7 +224,7 @@
         .map(
           (d, i) =>
             `<button class="det-tab ${i === 0 ? "active" : ""}" data-idx="${i}">
-              Pineapple #${d.detection_id} (${d.stage_label})
+              Pineapple #${d.detection_id}
             </button>`
         )
         .join("");
@@ -272,8 +265,8 @@
       renderResult(result);
     } catch (err) {
       el.verdictCard.dataset.tone = "none";
-      el.verdictTitle.textContent = "Could not check photo";
-      el.verdictSummary.textContent = err.message || "Please try another image.";
+      el.verdictTitle.textContent = "Could not inspect photo";
+      el.verdictSummary.textContent = err.message || "Please try another photo.";
     } finally {
       state.isAnalyzing = false;
       el.scanSpinner.classList.add("hidden");
@@ -286,7 +279,7 @@
     const reader = new FileReader();
     reader.onload = () => showImagePreview(reader.result);
     reader.readAsDataURL(file);
-    await runWithSpinner(true, () => Api.analyzeFile(file, true));
+    await runWithSpinner(true, () => Api.analyzeFile(file, "Main Field", true));
   }
 
   async function refreshCameraList() {
@@ -310,7 +303,7 @@
   async function startCamera() {
     el.cameraError.classList.add("hidden");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      el.cameraError.textContent = "Camera is not supported in this browser. Please upload a photo instead.";
+      el.cameraError.textContent = "Camera is unavailable here. Please upload a gallery photo.";
       el.cameraError.classList.remove("hidden");
       return;
     }
@@ -333,10 +326,9 @@
       el.cameraVideo.classList.remove("hidden");
       clearOverlay();
       await refreshCameraList();
-
       if (el.chkAutoScan.checked) scheduleNextAutoScan(350);
     } catch (err) {
-      el.cameraError.textContent = `Camera permission needed (${err.message || err.name}). You can still upload a photo anytime.`;
+      el.cameraError.textContent = `Camera permission needed (${err.message || err.name}).`;
       el.cameraError.classList.remove("hidden");
     }
   }
@@ -377,7 +369,7 @@
     if (!state.stream || state.isAnalyzing) return;
     const dataUrl = captureVideoDataUrl();
     if (!dataUrl) return;
-    await runWithSpinner(saveHistory, () => Api.analyzeCameraFrame(dataUrl, saveHistory));
+    await runWithSpinner(saveHistory, () => Api.analyzeCameraFrame(dataUrl, "Main Field", saveHistory));
   }
 
   function scheduleNextAutoScan(delayMs = 1100) {
@@ -389,30 +381,60 @@
     }, delayMs);
   }
 
-  async function loadSamples() {
-    try {
-      const data = await Api.listSamples();
-      const samples = (data.samples || []).filter((s) => s.filename !== "non_pineapple_leaf.jpg");
-      el.samplesList.innerHTML = samples
-        .map(
-          (s) =>
-            `<button class="sample-pill" data-sample="${s.filename}">
-              ${SAMPLE_SHORT_NAMES[s.filename] || s.title}
-            </button>`
-        )
-        .join("");
-
-      el.samplesList.querySelectorAll(".sample-pill").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const name = btn.dataset.sample;
-          if (state.mode !== "upload") setInputMode("upload");
-          showImagePreview(`/samples/${encodeURIComponent(name)}`);
-          await runWithSpinner(true, () => Api.analyzeSample(name));
-        });
-      });
-    } catch {
-      el.samplesList.innerHTML = "";
+  // --- Farmer Account & Google Sign-In ---
+  function renderAccountHeader() {
+    if (state.user) {
+      el.accountLabel.textContent = state.user.display_name;
+      el.farmSubtitle.textContent = state.user.farm_name || "Farmer Field Companion";
+      if (state.user.avatar_url) {
+        el.accountAvatar.innerHTML = `<img src="${state.user.avatar_url}" alt="${state.user.display_name}" />`;
+      } else {
+        el.accountAvatar.textContent = state.user.display_name.slice(0, 1).toUpperCase();
+      }
+      el.inputFarmerName.value = state.user.display_name;
+      el.inputFarmName.value = state.user.farm_name;
+      el.inputFarmerEmail.value = state.user.email || "";
+      el.btnSignOut.classList.remove("hidden");
+      el.accountStatusDesc.textContent = state.user.auth_provider === "google"
+        ? `Linked to Google Account (${state.user.email})`
+        : `Signed in as ${state.user.display_name} (${state.user.farm_name})`;
+    } else {
+      el.accountLabel.textContent = "Sign In";
+      el.farmSubtitle.textContent = "Farmer Field Companion";
+      el.accountAvatar.textContent = "F";
+      el.btnSignOut.classList.add("hidden");
+      el.accountStatusDesc.textContent = "Link your Google account or save your farmer profile so your field logs stay personal.";
     }
+  }
+
+  function initGoogleButton() {
+    if (!state.googleClientId || !window.google || !window.google.accounts) {
+      el.googleBtnWrap.classList.add("hidden");
+      return;
+    }
+    el.googleBtnWrap.classList.remove("hidden");
+    window.google.accounts.id.initialize({
+      client_id: state.googleClientId,
+      callback: async (response) => {
+        try {
+          const auth = await Api.loginGoogle(
+            response.credential,
+            el.inputFarmName.value.trim() || "My Pineapple Farm"
+          );
+          localStorage.setItem("pineharvest_token", auth.token);
+          state.user = auth.user;
+          renderAccountHeader();
+          el.authNote.textContent = "Google account linked!";
+        } catch (err) {
+          el.authNote.textContent = err.message;
+        }
+      }
+    });
+    window.google.accounts.id.renderButton(el.googleSignInDiv, {
+      theme: "filled_black",
+      size: "large",
+      width: 320
+    });
   }
 
   async function loadHistoryAndAnalytics() {
@@ -423,7 +445,7 @@
 
       const rows = history.scans || [];
       if (!rows.length) {
-        el.historyTableBody.innerHTML = `<tr><td colspan="7" class="empty-row">No checks yet.</td></tr>`;
+        el.historyTableBody.innerHTML = `<tr><td colspan="6" class="empty-row">No field checks recorded yet.</td></tr>`;
         return;
       }
 
@@ -441,16 +463,20 @@
             <tr>
               <td>#${r.id}</td>
               <td>${r.source_type}</td>
-              <td>${r.filename}</td>
               <td><span class="stage-pill ${tone}">${r.overall_stage_label}</span></td>
               <td>${Math.round(r.overall_confidence * 100)}%</td>
-              <td><a class="chip-btn" href="${Api.getReportUrl(r.id)}" target="_blank" rel="noopener">PDF</a></td>
+              <td><button class="chip-btn" data-pdf-id="${r.id}">PDF</button></td>
               <td><button class="btn-danger" data-delete-id="${r.id}">Delete</button></td>
             </tr>
           `;
         })
         .join("");
 
+      el.historyTableBody.querySelectorAll("[data-pdf-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          Api.downloadReportPdf(Number(btn.dataset.pdfId)).catch(() => undefined);
+        });
+      });
       el.historyTableBody.querySelectorAll("[data-delete-id]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           await Api.deleteScan(Number(btn.dataset.deleteId));
@@ -462,30 +488,71 @@
     }
   }
 
-  async function initHealth() {
+  async function bootApp() {
+    el.splashBar.style.width = "65%";
     try {
-      const h = await Api.checkHealth();
-      el.engineStatus.classList.remove("offline");
-      el.engineStatusText.textContent = h.ai_ready ? "AI Ready" : "Starting AI...";
+      const [health, me] = await Promise.all([Api.checkHealth(), Api.getMe()]);
+      state.googleClientId = health.google_client_id || "";
+      if (health.apk_available && el.btnDownloadApk) {
+        el.btnDownloadApk.classList.remove("hidden");
+      }
+      if (me && me.user) state.user = me.user;
+      renderAccountHeader();
+      initGoogleButton();
+      el.splashBar.style.width = "100%";
+      el.splashStatus.textContent = "Ready for field scanning!";
     } catch {
-      el.engineStatus.classList.add("offline");
-      el.engineStatusText.textContent = "Server Offline";
+      el.splashBar.style.width = "100%";
+      el.splashStatus.textContent = "Offline mode";
     }
+    setTimeout(() => {
+      el.splashScreen.classList.add("fade-out");
+    }, 550);
   }
 
   // Events
   el.btnModeUpload.addEventListener("click", () => setInputMode("upload"));
   el.btnModeCamera.addEventListener("click", () => setInputMode("camera"));
 
-  el.btnToggleHistory.addEventListener("click", () => {
+  el.btnOpenHistory.addEventListener("click", () => {
     el.historyDrawer.classList.toggle("hidden");
     if (!el.historyDrawer.classList.contains("hidden")) {
       loadHistoryAndAnalytics();
       el.historyDrawer.scrollIntoView({ behavior: "smooth" });
     }
   });
-  el.btnCloseHistory.addEventListener("click", () => {
-    el.historyDrawer.classList.add("hidden");
+  el.btnCloseHistory.addEventListener("click", () => el.historyDrawer.classList.add("hidden"));
+
+  el.btnAccount.addEventListener("click", () => {
+    el.authNote.textContent = "";
+    el.accountModal.classList.remove("hidden");
+    initGoogleButton();
+  });
+  el.btnCloseModal.addEventListener("click", () => el.accountModal.classList.add("hidden"));
+
+  el.farmerAuthForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const auth = await Api.loginFarmer({
+        displayName: el.inputFarmerName.value.trim(),
+        farmName: el.inputFarmName.value.trim(),
+        email: el.inputFarmerEmail.value.trim()
+      });
+      localStorage.setItem("pineharvest_token", auth.token);
+      state.user = auth.user;
+      renderAccountHeader();
+      el.authNote.textContent = "Account saved!";
+      setTimeout(() => el.accountModal.classList.add("hidden"), 450);
+    } catch (err) {
+      el.authNote.textContent = err.message;
+    }
+  });
+
+  el.btnSignOut.addEventListener("click", () => {
+    localStorage.removeItem("pineharvest_token");
+    state.user = null;
+    renderAccountHeader();
+    el.accountModal.classList.add("hidden");
   });
 
   el.fileInput.addEventListener("change", (e) => {
@@ -498,14 +565,12 @@
       el.dropzone.classList.add("dragover");
     });
   });
-
   ["dragleave", "drop"].forEach((evt) => {
     el.dropzone.addEventListener(evt, (e) => {
       e.preventDefault();
       el.dropzone.classList.remove("dragover");
     });
   });
-
   el.dropzone.addEventListener("drop", (e) => {
     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (file) handleUploadedFile(file);
@@ -517,21 +582,11 @@
     if (state.mode === "camera") startCamera();
   });
   el.chkAutoScan.addEventListener("change", () => {
-    if (el.chkAutoScan.checked && state.stream) {
-      scheduleNextAutoScan(250);
-    } else if (state.autoScanTimer) {
+    if (el.chkAutoScan.checked && state.stream) scheduleNextAutoScan(250);
+    else if (state.autoScanTimer) {
       clearTimeout(state.autoScanTimer);
       state.autoScanTimer = null;
     }
-  });
-
-  document.querySelectorAll("[data-verify]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (!state.lastResult || !state.lastResult.scan_id) return;
-      const stage = btn.dataset.verify;
-      await Api.submitFeedback(state.lastResult.scan_id, stage, "Verified from UI");
-      el.feedbackToast.textContent = "Thanks! Saved your feedback.";
-    });
   });
 
   el.previewImage.addEventListener("load", () => {
@@ -545,6 +600,5 @@
     navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   }
 
-  initHealth();
-  loadSamples();
+  bootApp();
 })();

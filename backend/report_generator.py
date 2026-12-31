@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 from typing import Any
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -71,8 +72,9 @@ def build_scan_pdf(scan: dict[str, Any]) -> bytes:
     elements: list[Any] = [
         Paragraph("Pineapple Harvest Readiness Inspection Report", title_style),
         Paragraph(
-            f"Scan #{scan['id']} &bull; Captured: {scan['created_at']} &bull; "
-            f"Source: {scan['source_type'].upper()} &bull; File: {scan['filename']}",
+            f"Scan #{scan['id']} &bull; Captured: {escape(str(scan['created_at']))} &bull; "
+            f"Block: {escape(str(scan.get('field_block', 'Main Field')))} &bull; "
+            f"Source: {escape(str(scan['source_type']).upper())}",
             subtitle_style,
         ),
     ]
@@ -84,7 +86,7 @@ def build_scan_pdf(scan: dict[str, Any]) -> bytes:
             ["AI Confidence", f"{round(float(scan['overall_confidence']) * 100, 1)}%"],
             ["Pineapples Detected", f"{scan['pineapple_count']} ({scan['ready_count']} ready to harvest)"],
             ["Inference Latency", f"{scan['inference_ms']:.1f} ms (Offline Vision AI)"],
-            ["Summary", Paragraph(scan["summary"], body_style)],
+            ["Summary", Paragraph(escape(str(scan["summary"])), body_style)],
         ],
         colWidths=[45 * mm, 128 * mm],
     )
@@ -145,8 +147,8 @@ def build_scan_pdf(scan: dict[str, Any]) -> bytes:
         for det in detections:
             elements.append(
                 Paragraph(
-                    f"<b>Fruit #{det['detection_id']} Notes:</b> {det['explanation']} "
-                    f"<i>Storage:</i> {det['storage_guidance']}",
+                    f"<b>Fruit #{det['detection_id']} Notes:</b> {escape(str(det['explanation']))} "
+                    f"<i>Storage:</i> {escape(str(det['storage_guidance']))}",
                     body_style,
                 )
             )
@@ -156,8 +158,8 @@ def build_scan_pdf(scan: dict[str, Any]) -> bytes:
         elements.append(Spacer(1, 6))
         elements.append(
             Paragraph(
-                f"<b>Field Inspector Verification:</b> {scan['verified_stage']} "
-                f"{('— ' + scan['notes']) if scan.get('notes') else ''}",
+                f"<b>Field Inspector Verification:</b> {escape(str(scan['verified_stage']))} "
+                f"{('— ' + escape(str(scan['notes']))) if scan.get('notes') else ''}",
                 body_style,
             )
         )

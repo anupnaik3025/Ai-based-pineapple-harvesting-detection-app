@@ -1,0 +1,5 @@
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class androidx.credentials.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

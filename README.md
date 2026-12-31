@@ -1,29 +1,49 @@
-# AnanasAI — Offline AI Pineapple Harvesting Detection App
+# PineHarvest — AI Pineapple Harvesting Detection Mobile App
 
-An offline, mobile-first web application (PWA) that uses **Computer Vision AI** to detect pineapples from **uploaded photos** or **live camera streams** and grade whether each fruit is **Ready to Harvest**, **Almost Ready**, **Not Ready (Unripe)**, or **Overripe / Past Peak**—with bounding-box localization and automatic non-pineapple rejection.
+<p align="center">
+  <img src="frontend/assets/app_logo.png" alt="PineHarvest App Logo" width="128" />
+</p>
 
----
-
-## Key Features
-
-- **Photo Upload & Live Camera Scanning**: Works with drag-and-drop photo uploads, mobile rear camera (`facingMode: environment`), desktop webcams, manual **Capture & Save**, and continuous **Auto-Scan** live framing.
-- **100% Offline Vision AI (Zero API Keys Required)**:
-  1. **Stage 1 — Pineapple Detection & Non-Pineapple Guard**: `YOLOv8s-Worldv2` proposes fruit bounding boxes, verified by a calibrated **Pineapple Gate** (`MobileCLIP-S1` embeddings + `MobileNetV3-Large` ImageNet-1K pineapple logits) to reject bananas, lemons, oranges, jackfruits, leaves, and backgrounds.
-  2. **Stage 2 — 4-Stage Harvest Readiness Grading**: Separates the leafy crown from the fruit body inside each bounding box, extracts vertical bottom-to-top shell yellowing progression, green/golden/amber-brown ratios, crown freshness, and fruitlet eye texture, and fuses them with MobileCLIP ripeness semantics.
-- **Visual Bounding-Box HUD & Botanical Breakdown**: Displays color-coded bounding boxes, 4-stage probability bars, bottom-to-top ripening wave charts, harvest window timelines, and storage advice.
-- **Scan History, Verification Feedback & PDF Certificates**: Saves inspections to SQLite (`pineapple_scans.db`), lets growers confirm/correct labels, tracks analytics, and exports printable **ReportLab PDF Harvest Inspection Reports**.
+**PineHarvest** is a farmer-first **Native Android Mobile Application** (Kotlin + Jetpack Compose + CameraX + On-Device ONNX AI) paired with a hardened **Python FastAPI Companion Backend**. Farmers can point their phone camera at a pineapple or choose a gallery photo—completely offline in the field—to check whether the fruit is **Ready to Harvest** (`PICK TODAY`), **Almost Ready** (`WAIT 3–7 DAYS`), **Not Ready Yet** (`WAIT 10–21 DAYS`), or **Overripe** (`PICK FOR JUICE NOW`).
 
 ---
 
-## Maturity Stages
+## Download Android APK
 
-| Stage | Decision | Visual Shell Indicators | Recommended Action |
-| :--- | :--- | :--- | :--- |
-| **Not Ready (Unripe)** | `DO_NOT_HARVEST` | Deep green shell (`<10%` yellowing), tight angular eyes | Wait **10–21 days** before harvesting |
-| **Almost Ready** | `WAIT_3_TO_7_DAYS` | Yellow color break in lower **15–35%** base, green upper shell | Wait **3–7 days** (or pick early for long-distance shipping) |
-| **Ready to Harvest** | `READY` | Golden-yellow across **35–85%** from base upward, flattened eyes, fresh crown | **Harvest today** for peak sweetness & aroma |
-| **Overripe / Past Peak** | `HARVEST_IMMEDIATELY_PROCESS` | Deep amber-orange to brownish bruised patches, drying crown | **Pick immediately** for juice or processing |
-| **No Pineapple Detected** | `NO_FRUIT` | Non-pineapple object, foliage only, or blank scene | Point camera directly at a pineapple fruit |
+- **Direct Mobile APK**: [`releases/PineHarvest.apk`](releases/PineHarvest.apk)
+  - Installs on Android 8.0+ (`minSdk 26`).
+  - Bundles the offline Vision AI model (`pineapple_mobile.onnx`) directly inside the APK so field scanning works with **zero internet connection**.
+  - On first install, allow *Install unknown apps* if installing outside Play Store.
+
+---
+
+## Mobile App Screenshots
+
+| Splash Entry Screen | Farmer & Google Account | Harvest Decision Sheet |
+| :---: | :---: | :---: |
+| ![Splash Screen](docs/screenshots/01_splash_loading.png) | ![Account Onboarding](docs/screenshots/02_account_onboarding.png) | ![Harvest Verdict](docs/screenshots/03_harvest_result_sheet.png) |
+
+| Field Harvest Log | Account, Security & Guide |
+| :---: | :---: |
+| ![Field Log](docs/screenshots/04_field_harvest_log.png) | ![Account & Field Guide](docs/screenshots/05_account_and_guide.png) |
+
+---
+
+## Farmer-First Features
+
+- **Offline On-Device Vision AI (`pineapple_mobile.onnx` + `BotanicalShellAnalyzer`)**:
+  - Trained with fruit-cropped + field-background samples on `MobileNetV3-Large` distilled from our `YOLOv8s-Worldv2 + MobileCLIP-S1` detector.
+  - Built-in **Non-Pineapple Guard** rejects leaves, bananas, other fruits, and blank frames so farmers never get false harvest verdicts.
+  - Fuses neural ripeness probabilities with fruit-body vs. crown HSV maturity metrics (base-to-top shell yellowing & crown freshness).
+- **Native Mobile CameraX Field Scanner**:
+  - Live camera viewfinder with centered pineapple framing guide, **Flashlight / Torch toggle** for shaded canopies, **Gallery photo picker**, and one-tap **Share** via WhatsApp/SMS.
+- **Animated Entry Splash Theme**: Custom PineHarvest emblem splash screen while offline AI and farmer session load.
+- **Farmer Account & Google Account Linking**:
+  - Per-user accounts via **Google Sign-In** (Android Credential Manager / Google Identity Services) or local **Farmer Profile** so every farmer maintains their own private field history.
+  - To enable live Google OAuth one-tap sign-in, set `GOOGLE_WEB_CLIENT_ID` in `android-app/app/build.gradle.kts` and `GOOGLE_CLIENT_ID` in the backend environment.
+- **Security & Data Protection**:
+  - **Mobile App**: Hardware-backed **Android Keystore `AES-256-GCM`** encryption (`SecurityVault`) for account tokens & emails, `android:allowBackup="false"`, strict `network_security_config.xml` (cleartext HTTP blocked on public networks), and R8 ProGuard code shrinking/obfuscation.
+  - **Backend API**: Per-IP sliding-window rate limiting (`429`), strict per-user SQLite scan & PDF isolation, magic-byte & decompression-bomb image validation (`25 MP` cap) with EXIF metadata stripping, HTML/XML escaping, and strict CSP/security headers.
 
 ---
 
@@ -31,59 +51,38 @@ An offline, mobile-first web application (PWA) that uses **Computer Vision AI** 
 
 ```text
 pineapple-harvest-ai/
-├── backend/
-│   ├── app.py                # FastAPI REST endpoints + static PWA serving
-│   ├── config.py             # Stage metadata, limits, and filesystem paths
-│   ├── database.py           # SQLite history, verification feedback, and analytics
-│   ├── report_generator.py   # ReportLab PDF inspection report builder
-│   └── schemas.py            # Pydantic request/response contracts
-├── ml/
-│   ├── download_dataset.py   # Fetches real pineapple & hard-negative datasets (HF)
-│   ├── prepare_and_train.py  # Trains/calibrates Pineapple Gate & 4-stage Ripeness Head
-│   ├── features.py           # Crown vs. fruit-body segmentation & botanical shell features
-│   └── detector.py           # Offline Vision AI inference engine
-├── frontend/
-│   ├── index.html            # Mobile-first PWA Scanner, History & Ripeness Guide UI
-│   ├── css/style.css
-│   ├── js/
-│   │   ├── api.js
-│   │   └── app.js
-│   ├── samples/              # Built-in sample photos across all stages + guards
-│   ├── manifest.webmanifest
-│   └── sw.js
-└── tests/
-    ├── test_features.py
-    ├── test_detector.py
-    └── test_api.py
+├── android-app/               # Native Kotlin + Jetpack Compose + CameraX + ONNX Android app
+│   └── app/src/main/
+│       ├── assets/pineapple_mobile.onnx
+│       └── kotlin/com/pineharvest/farmer/
+│           ├── auth/          # Google Credential Manager + Farmer Auth
+│           ├── data/          # Local per-user SQLite FarmerStore
+│           ├── ml/            # ONNX Runtime + BotanicalShellAnalyzer
+│           ├── model/         # HarvestStage & Farmer models
+│           ├── security/      # Android Keystore AES-256-GCM SecurityVault
+│           └── ui/screens/    # Splash, Onboarding, CameraX Scan, Field Log, Account & Guide
+├── backend/                   # Hardened FastAPI server, SQLite user/scan store & PDF reports
+├── frontend/                  # Farmer-friendly web companion (PWA) with APK download
+├── ml/                        # Dataset downloader, Vision AI pipeline & mobile ONNX exporter
+├── releases/PineHarvest.apk   # Signed installable Android APK
+├── docs/screenshots/          # Mobile app UI screenshots
+└── tests/                     # Python backend & AI test suite
 ```
 
 ---
 
-## Setup & Running Locally
+## Build & Run Locally
 
-### 1. Clone, Create Virtual Environment & Install Dependencies
+### Run Python Companion Server & Tests
 ```powershell
-git clone https://github.com/anupnaik3025/Ai-based-pineapple-harvesting-detection-app.git
-cd Ai-based-pineapple-harvesting-detection-app
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-### 2. (Optional) Re-download Datasets & Re-calibrate Models
-Pre-calibrated gate and ripeness classifier artifacts (`ml/models/pineapple_vision_artifacts.joblib`) are included in the repository. On first run, the app automatically downloads and caches the pretrained `YOLOv8s-Worldv2`, `MobileCLIP-S1`, and `MobileNetV3` backbones locally (~380 MB total, one-time). To re-download the training dataset and re-calibrate from scratch:
-```powershell
-.\venv\Scripts\python.exe -m ml.download_dataset
-.\venv\Scripts\python.exe -m ml.prepare_and_train
-```
-
-### 3. Start the Web App
-On Windows, double-click **`start_app.bat`** or run:
-```powershell
+.\venv\Scripts\python.exe -m pytest -v
 .\venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
-Open **`http://127.0.0.1:8000`** in Chrome, Edge, or a mobile browser (note: browsers permit live camera `getUserMedia` on `localhost` / `127.0.0.1` or `https://`).
 
-### 4. Run Automated Tests
+### Build & Test Native Android App
 ```powershell
-.\venv\Scripts\python.exe -m pytest -v
+cd android-app
+.\gradlew.bat testDebugUnitTest assembleDebug
 ```

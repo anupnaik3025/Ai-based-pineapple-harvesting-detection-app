@@ -12,5 +12,12 @@ ml/models/CACHEDIR.TAG
 *.db
 *.sqlite3
 .env
+.auth_secret
 runs/
 weights/
+*.jks
+*.keystore
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties

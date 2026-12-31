@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PineHarvest" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#064E3B</item>
+        <item name="android:statusBarColor">#052E23</item>
+        <item name="android:navigationBarColor">#052E23</item>
+    </style>
+</resources>

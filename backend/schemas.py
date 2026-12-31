@@ -1,4 +1,4 @@
-"""Pydantic API schemas for Pineapple Harvest AI."""
+"""Pydantic API schemas for PineHarvest AI."""
 from __future__ import annotations
 
 from typing import Any
@@ -6,10 +6,10 @@ from pydantic import BaseModel, Field
 
 
 class BoundingBox(BaseModel):
-    x1: float = Field(..., ge=0.0, le=1.0, description="Normalized left coordinate [0..1]")
-    y1: float = Field(..., ge=0.0, le=1.0, description="Normalized top coordinate [0..1]")
-    x2: float = Field(..., ge=0.0, le=1.0, description="Normalized right coordinate [0..1]")
-    y2: float = Field(..., ge=0.0, le=1.0, description="Normalized bottom coordinate [0..1]")
+    x1: float = Field(..., ge=0.0, le=1.0)
+    y1: float = Field(..., ge=0.0, le=1.0)
+    x2: float = Field(..., ge=0.0, le=1.0)
+    y2: float = Field(..., ge=0.0, le=1.0)
 
 
 class BotanicalBreakdown(BaseModel):
@@ -46,6 +46,7 @@ class AnalysisResponse(BaseModel):
     scan_id: int | None = None
     timestamp: str
     source_type: str
+    field_block: str = "Main Field"
     image_width: int
     image_height: int
     inference_ms: float
@@ -65,6 +66,7 @@ class AnalysisResponse(BaseModel):
 class CameraFrameRequest(BaseModel):
     image_base64: str = Field(..., min_length=32)
     source_type: str = Field(default="camera")
+    field_block: str = Field(default="Main Field", max_length=80)
     save_history: bool = Field(default=True)
 
 
@@ -73,9 +75,42 @@ class FeedbackRequest(BaseModel):
     notes: str = Field(default="", max_length=300)
 
 
+class FarmerLoginRequest(BaseModel):
+    display_name: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(default="", max_length=120)
+    farm_name: str = Field(default="My Pineapple Farm", max_length=100)
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(..., min_length=20)
+    farm_name: str = Field(default="My Pineapple Farm", max_length=100)
+
+
+class FarmerProfileUpdate(BaseModel):
+    display_name: str = Field(..., min_length=2, max_length=80)
+    farm_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(default="", max_length=120)
+
+
+class UserProfileResponse(BaseModel):
+    user_uid: str
+    display_name: str
+    email: str
+    farm_name: str
+    avatar_url: str
+    auth_provider: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserProfileResponse
+
+
 class ScanRecord(BaseModel):
     id: int
     created_at: str
+    user_uid: str = "guest"
+    field_block: str = "Main Field"
     source_type: str
     filename: str
     pineapple_detected: bool
