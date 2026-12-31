@@ -13,6 +13,7 @@ ml/models/CACHEDIR.TAG
 *.sqlite3
 .env
 .auth_secret
+logs/
 runs/
 weights/
 *.jks

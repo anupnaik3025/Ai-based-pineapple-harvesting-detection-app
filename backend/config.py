@@ -1,16 +1,18 @@
 """Configuration and agricultural harvest stage definitions."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_STORAGE_DIR = Path(os.environ.get("PINEHARVEST_DATA_DIR", str(PROJECT_ROOT))).resolve()
 ML_DIR = PROJECT_ROOT / "ml"
 MODELS_DIR = ML_DIR / "models"
 DATA_DIR = ML_DIR / "data"
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 SAMPLES_DIR = FRONTEND_DIR / "samples"
-DB_PATH = PROJECT_ROOT / "pineapple_scans.db"
+DB_PATH = DATA_STORAGE_DIR / "pineapple_scans.db"
 
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024  # 12 MB max image upload
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/bmp"}

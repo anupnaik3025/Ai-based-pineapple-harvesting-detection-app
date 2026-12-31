@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import threading
 import time
@@ -113,10 +114,17 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 )
 
         response: Response = await call_next(request)
+        in_hf_space = bool(os.environ.get("SPACE_ID") or os.environ.get("SPACE_HOST"))
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
+        if not in_hf_space:
+            response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+        frame_ancestors = (
+            "frame-ancestors https://huggingface.co https://*.hf.space 'self'"
+            if in_hf_space
+            else "frame-ancestors 'none'"
+        )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' https://accounts.google.com/gsi/client; "
@@ -124,6 +132,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             "img-src 'self' data: blob: https://*.googleusercontent.com; "
             "connect-src 'self' https://accounts.google.com/gsi/; "
             "frame-src https://accounts.google.com/gsi/; "
+            f"{frame_ancestors}; "
             "object-src 'none'; base-uri 'self'"
         )
         if path.startswith("/api/auth/") or path.startswith("/api/history"):

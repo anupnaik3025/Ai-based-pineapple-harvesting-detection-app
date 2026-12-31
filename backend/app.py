@@ -86,11 +86,17 @@ def create_app(
         if allowed_origins_env
         else ["http://127.0.0.1:8000", "http://localhost:8000"]
     )
+    origin_regex = (
+        None
+        if allowed_origins_env
+        else r"^https?://(127\.0\.0\.1|localhost|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$|^https://[a-zA-Z0-9.-]+\.(hf\.space|onrender\.com|up\.railway\.app)$"
+    )
 
     app.add_middleware(SecurityMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
+        allow_origin_regex=origin_regex,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],

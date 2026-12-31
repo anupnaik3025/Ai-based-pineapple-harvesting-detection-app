@@ -14,9 +14,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from backend.config import PROJECT_ROOT
+from backend.config import DATA_STORAGE_DIR
 
-SECRET_FILE = PROJECT_ROOT / ".auth_secret"
+SECRET_FILE = DATA_STORAGE_DIR / ".auth_secret"
 GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
 
@@ -32,6 +32,7 @@ def _get_signing_secret() -> bytes:
     if SECRET_FILE.exists():
         return SECRET_FILE.read_bytes().strip()
     token = secrets.token_hex(32)
+    SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
     SECRET_FILE.write_text(token, encoding="utf-8")
     return token.encode("utf-8")
 

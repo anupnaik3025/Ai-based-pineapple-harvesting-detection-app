@@ -173,3 +173,9 @@ def test_validation_and_security_guards(client: TestClient) -> None:
     assert health.headers.get("x-content-type-options") == "nosniff"
     assert health.headers.get("x-frame-options") == "DENY"
     assert "content-security-policy" in health.headers
+    assert health.json().get("apk_available") is True
+
+    # Verify APK download endpoint serves valid Android package
+    apk_res = client.get("/api/download/PineHarvest.apk")
+    assert apk_res.status_code == 200
+    assert apk_res.content[:2] == b"PK"

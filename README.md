@@ -73,13 +73,14 @@ pineapple-harvest-ai/
 
 ## Build & Run Locally
 
-### Run Python Companion Server & Tests
+### Run Permanent Local Server & Tests
 ```powershell
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 .\venv\Scripts\python.exe -m pytest -v
-.\venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+.\venv\Scripts\python.exe server\manage_server.py install
 ```
+See [DEPLOY.md](DEPLOY.md) for 24/7 public cloud deployment on Hugging Face Spaces (16 GB RAM free Docker) or Render (`render.yaml`).
 
 ### Build & Test Native Android App
 ```powershell

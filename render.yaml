@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: pineharvest-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: PINEHARVEST_DATA_DIR
+        value: /app/data
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: APP_AUTH_SECRET
+        generateValue: true
+    disk:
+      name: pineharvest-data
+      mountPath: /app/data
+      sizeGB: 1
